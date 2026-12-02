@@ -36,10 +36,45 @@ BASE = "https://www.ultratop.be"
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     ),
-    "Accept-Language": "nl-BE,nl;q=0.9,fr;q=0.8",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "nl-BE,nl;q=0.9,fr;q=0.8,en;q=0.7",
+    "Accept-Encoding": "gzip, deflate",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "same-origin",
+    "Referer": "https://www.ultratop.be/nl/",
 }
+
+
+class Geblokkeerd(Exception):
+    """Ultratop weigert de toegang (403)."""
+
+
+_sessie = None
+
+
+def sessie() -> requests.Session:
+    """Eén sessie voor alle verzoeken, met cookies zoals een browser."""
+    global _sessie
+    if _sessie is None:
+        _sessie = requests.Session()
+        _sessie.headers.update(HEADERS)
+        try:  # eerst de beginpagina bezoeken, zoals een gewone bezoeker
+            _sessie.get(f"{BASE}/nl/", timeout=30)
+            time.sleep(1)
+        except requests.RequestException:
+            pass
+    return _sessie
+
+
+def diagnose(r) -> str:
+    tekst = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r.text or ""))[:200]
+    server = r.headers.get("server", "?")
+    extra = " (Cloudflare)" if "cf-ray" in r.headers or "cloudflare" in server.lower() else ""
+    return f"server: {server}{extra} | antwoord: {tekst.strip()}"
 DATA = Path("data")
 HISTORY = DATA / "history.csv"
 TOTALS = DATA / "totals.csv"
@@ -63,16 +98,24 @@ def url_voor(chart: str, datum: str | None = None) -> str:
 # ---------- Ophalen en herkennen ----------
 
 def haal(url: str, tries: int = 4) -> str | None:
+    geweigerd = 0
     for i in range(tries):
         wacht = 10 * (i + 1)
         try:
-            r = requests.get(url, headers=HEADERS, timeout=45)
+            r = sessie().get(url, timeout=45)
             if r.status_code == 200:
                 r.encoding = "utf-8"
                 return r.text
             if r.status_code == 404:
                 return None
-            if r.status_code in (403, 429, 503):
+            if r.status_code == 403:
+                geweigerd += 1
+                if geweigerd == 1:
+                    print(f"    status 403 (toegang geweigerd) -> {diagnose(r)}")
+                if geweigerd >= 2:
+                    raise Geblokkeerd()
+                wacht = 15
+            elif r.status_code in (429, 503):
                 wacht = 60 * (i + 1)
             print(f"    status {r.status_code}, over {wacht}s opnieuw...")
         except requests.RequestException as e:
@@ -232,7 +275,11 @@ def main() -> int:
 
     for chart in actieve_lijsten():
         print(f"{chart}: ophalen ...")
-        page = haal(url_voor(chart))
+        try:
+            page = haal(url_voor(chart))
+        except Geblokkeerd:
+            print("\nUltratop weigert de toegang vanaf deze computer (403). Stoppen.")
+            return 1
         if not page:
             print("  niet bereikbaar")
             fouten.append(chart)

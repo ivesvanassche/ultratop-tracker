@@ -15,7 +15,7 @@ import sys
 import time
 
 from ultratop_tracker import (
-    CHARTS, actieve_lijsten, url_voor, haal, lijstdatum, datums_in_pagina,
+    Geblokkeerd, CHARTS, actieve_lijsten, url_voor, haal, lijstdatum, datums_in_pagina,
     parse_lijst, load_history, load_items, bewaar, verwerk_lijst, write_totals,
 )
 
@@ -43,8 +43,6 @@ def zaterdagen(van: datetime.date, tot: datetime.date) -> list[str]:
     return uit
 
 
-class Geblokkeerd(Exception):
-    """Te veel pagina's na elkaar niet bereikbaar."""
 
 
 def main() -> int:

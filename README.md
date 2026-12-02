@@ -32,3 +32,11 @@ Een lijst uitzetten: zet `"actief": False` bij die lijst bovenaan `ultratop_trac
 - **Ultratop wekelijks**: draait vanzelf elke zondag, of handmatig via Run workflow.
 - **Ultratop historische data ophalen**: handmatig, met begin en einde als jaar (`2015`)
   of jaar-maand (`2015-03`), en optioneel welke lijsten (bv. `vl-singles,vl-albums`).
+
+## Draaien op je eigen pc
+
+Ultratop blokkeert de servers van GitHub, daarom draait het ophalen op een pc thuis:
+
+- `update.bat`: haalt de lijsten van deze week op en zet ze op GitHub (wekelijks via de Taakplanner).
+- `historiek.bat`: vraagt een periode en haalt oude weken op (dubbelklikken).
+- Het logboek van de wekelijkse run staat in `update-log.txt` (wordt niet naar GitHub gestuurd).
