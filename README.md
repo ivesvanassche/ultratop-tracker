@@ -1,1 +1,34 @@
 # ultratop-tracker
+
+Houdt elke week de Ultratop-lijsten bij en telt een totaalscore op.
+Plaats 1 krijgt evenveel punten als de lijst lang is (Top 50: 50 punten,
+Albums 200: 200 punten), de laatste plaats krijgt 1 punt.
+
+## Lijsten
+
+| Code | Lijst |
+|---|---|
+| `vl-singles` | Ultratop 50 Singles Vlaanderen |
+| `vl-albums` | Ultratop 200 Albums Vlaanderen |
+| `vl-top30` | Vlaamse Top 30 |
+| `vl-compilaties` | Compilaties Vlaanderen |
+| `vl-klassiek` | Klassieke Albums |
+| `wal-singles` | Ultratop 50 Singles Wallonië |
+| `wal-albums` | Ultratop 200 Albums Wallonië |
+
+Een lijst uitzetten: zet `"actief": False` bij die lijst bovenaan `ultratop_tracker.py`.
+
+## Bestanden
+
+- `ultratop_tracker.py`: haalt de lijsten van deze week op.
+- `backfill.py`: haalt oude weken op uit het archief van Ultratop.
+- `data/history.csv`: alle wekelijkse noteringen.
+- `data/totals.csv`: totaalstand per nummer/album en per lijst.
+- `data/items.json`: artiest, titel, hoes en YouTube-video per nummer/album.
+- `data/site.json`: compacte versie voor de website.
+
+## Workflows (tab Actions)
+
+- **Ultratop wekelijks**: draait vanzelf elke zondag, of handmatig via Run workflow.
+- **Ultratop historische data ophalen**: handmatig, met begin en einde als jaar (`2015`)
+  of jaar-maand (`2015-03`), en optioneel welke lijsten (bv. `vl-singles,vl-albums`).
