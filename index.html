@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hitparade</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #edf1ef;
+  --surface: #f8faf9;
+  --ink: #16232b;
+  --muted: #56666e;
+  --line: #d2dbd8;
+  --accent: #c2185b;
+  --accent-soft: #f6dbe6;
+  --known: #2a7f55;
+  --known-soft: #d6ede1;
+  --down: #b9472f;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10191e;
+    --surface: #18242b;
+    --ink: #e6eef0;
+    --muted: #93a6ad;
+    --line: #2a3a42;
+    --accent: #f0629a;
+    --accent-soft: #3d2030;
+    --known: #5cc995;
+    --known-soft: #1b3a2c;
+    --down: #ef8a72;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.5 "Archivo", system-ui, sans-serif; font-variation-settings: "wdth" 100; }
+.wrap { max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Kop */
+.masthead h1 {
+  margin: 0; font-weight: 850; font-variation-settings: "wdth" 125;
+  font-size: clamp(2.6rem, 9vw, 5rem); line-height: .9; letter-spacing: -.02em;
+}
+.masthead p { margin: .7rem 0 0; color: var(--muted); }
+
+/* Bediening */
+.controls {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  display: flex; flex-wrap: wrap; gap: .75rem; align-items: center;
+  padding: 1.25rem 0 1rem; margin-top: 1.5rem; border-bottom: 1px solid var(--line);
+}
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.seg button { font: 600 .95rem/1 "Archivo", sans-serif; color: var(--muted); background: none; border: 0; border-radius: 999px; padding: .55rem 1rem; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+select, .search {
+  font: 500 .95rem/1.2 "Archivo", sans-serif; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .65rem;
+}
+select { cursor: pointer; }
+#fChart { font-weight: 700; font-size: 1rem; }
+.search { flex: 1 1 12rem; min-width: 0; border-radius: 999px; padding: .55rem 1rem; }
+.filters { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.filters label { display: inline-flex; align-items: center; gap: .45rem; color: var(--muted); font-size: .9rem; }
+.filters label[hidden] { display: none; }
+.reset { font: 600 .85rem/1 "Archivo", sans-serif; color: var(--muted); background: none; border: 0; padding: .45rem .2rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.reset[hidden] { display: none; }
+.count { margin-left: auto; color: var(--muted); font-size: .88rem; }
+
+/* Lijst */
+.status { color: var(--muted); padding: 2rem 0; }
+ol.list { list-style: none; margin: 0; padding: 0; }
+.row {
+  display: grid; grid-template-columns: 4.6rem 3.5rem 1fr auto;
+  gap: .3rem 1rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--line);
+}
+.num {
+  font-weight: 800; font-variation-settings: "wdth" 125; font-size: 2.3rem; line-height: 1;
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+.row:nth-child(-n+3) .num { color: var(--accent); }
+.cover { width: 3.5rem; height: 3.5rem; border-radius: 4px; object-fit: cover; background: var(--line); display: block; }
+.title { color: var(--ink); font-weight: 700; font-size: 1.05rem; text-decoration: none; }
+.title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.artist { display: block; color: var(--muted); background: none; border: 0; padding: 0; font: 500 .95rem/1.35 "Archivo", sans-serif; cursor: pointer; text-align: left; }
+.artist:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.meta { display: flex; flex-wrap: wrap; gap: .15rem 1rem; color: var(--muted); font-size: .85rem; margin-top: .1rem; }
+.move { font-weight: 700; }
+.move.up { color: var(--known); }
+.move.down { color: var(--down); }
+.move.new { color: var(--ink); background: var(--accent-soft); border-radius: 4px; padding: 0 .4rem; }
+
+.act { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.act a, .act button {
+  font: 600 .85rem/1 "Archivo", sans-serif; color: var(--ink); text-decoration: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: .5rem .8rem; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: .35rem;
+}
+.act a:hover, .act button:hover { border-color: var(--muted); }
+.act .fav { padding: .5rem .6rem; font-size: 1rem; color: var(--muted); }
+.act .fav[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.act .known[aria-pressed="true"] { color: var(--known); border-color: var(--known); background: var(--known-soft); }
+.more { display: block; margin: 1.5rem auto 0; font: 600 .95rem/1 "Archivo", sans-serif; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .75rem 1.4rem; cursor: pointer; }
+.more[hidden] { display: none; }
+
+footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+footer button, footer label.btn { font: 600 .85rem/1 "Archivo", sans-serif; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .55rem .9rem; cursor: pointer; }
+footer .credit { flex-basis: 100%; font-size: .8rem; }
+
+@media (max-width: 40rem) {
+  .row { grid-template-columns: 2.6rem 3rem 1fr; }
+  .num { font-size: 1.5rem; }
+  .cover { width: 3rem; height: 3rem; }
+  .act { grid-column: 2 / -1; justify-content: flex-start; }
+  .controls { position: static; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <h1>Hitparade</h1>
+    <p id="sub">Gegevens laden…</p>
+  </header>
+
+  <div class="controls">
+    <select id="fChart" aria-label="Hitlijst"></select>
+    <div class="seg" role="group" aria-label="Weergave">
+      <button data-mode="week" aria-pressed="true">Weeklijst</button>
+      <button data-mode="total" aria-pressed="false">Totaalstand</button>
+    </div>
+    <input class="search" type="search" placeholder="Zoek artiest of titel" aria-label="Zoek artiest of titel">
+    <div class="filters">
+      <label id="weekWrap">Week van <select id="fWeek"></select></label>
+      <label id="pyWrap" hidden>Punten uit <select id="fPY"><option value="">Alle jaren</option></select></label>
+      <label>Toon
+        <select id="fStatus">
+          <option value="">Alles</option>
+          <option value="unknown">Ken ik nog niet</option>
+          <option value="known">Ken ik</option>
+          <option value="fav">Favorieten</option>
+        </select>
+      </label>
+      <label>Sorteer op
+        <select id="fSort">
+          <option value="pos">Plaats</option>
+          <option value="artist">Artiest (A-Z)</option>
+          <option value="title">Titel (A-Z)</option>
+        </select>
+      </label>
+      <button class="reset" id="fReset" hidden>Filters wissen</button>
+      <span class="count" id="fCount"></span>
+    </div>
+  </div>
+
+  <main>
+    <p class="status" id="status">Lijsten laden…</p>
+    <ol class="list" id="list"></ol>
+    <button class="more" id="more" hidden></button>
+  </main>
+
+  <footer>
+    <span>Wat je kent en je favorieten worden in deze browser bewaard.</span>
+    <button id="exportBtn">Back-up downloaden</button>
+    <label class="btn">Back-up terugzetten<input type="file" id="importFile" accept="application/json" hidden></label>
+    <span class="credit">Hitlijsten: Ultratop. Plaats 1 krijgt evenveel punten als de lijst lang is.</span>
+  </footer>
+</div>
+
+<script>
+const KEY = "ultratop-tracker-v1";
+const PAGE = 100;
+const state = { chart: null, mode: "week", weekIdx: null, py: "", q: "", status: "", sort: "pos" };
+let site = null, items = {};
+let store = loadStore();
+let view = { items: [], shown: 0, byId: new Map() };
+const totalsCache = {};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = new Intl.NumberFormat("nl-BE");
+const today = new Date().toISOString().slice(0, 10);
+const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const dateLabel = d => new Date(d + "T12:00:00").toLocaleDateString("nl-BE", { day: "numeric", month: "long", year: "numeric" });
+
+function loadStore() {
+  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  s = s || {};
+  return { known: s.known || {}, fav: s.fav || {} };
+}
+function saveStore() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} }
+
+const info = id => items[id] || {};
+function statusMatch(id) {
+  if (state.status === "known") return !!store.known[id];
+  if (state.status === "unknown") return !store.known[id];
+  if (state.status === "fav") return !!store.fav[id];
+  return true;
+}
+
+/* Totaalstand, eventueel alleen punten uit één jaar */
+function totalsFor(chart, py) {
+  const key = chart + "|" + py;
+  if (totalsCache[key]) return totalsCache[key];
+  const c = site.charts[chart];
+  const agg = new Map();
+  let nWeeks = 0;
+  c.weeks.forEach((w, wi) => {
+    if (py && !w.startsWith(py)) return;
+    nWeeks++;
+    const ids = c.ranks[wi], len = ids.length;
+    ids.forEach((id, i) => {
+      if (!id) return;
+      let a = agg.get(id);
+      if (!a) agg.set(id, a = { id, points: 0, weeks: 0, best: 9999 });
+      a.points += len - i;
+      a.weeks++;
+      if (i + 1 < a.best) a.best = i + 1;
+    });
+  });
+  const rows = [...agg.values()].sort((a, b) => b.points - a.points);
+  return (totalsCache[key] = { rows, nWeeks });
+}
+
+/* Keuzelijsten */
+function fillCharts() {
+  const order = Object.keys(site.names || {}).filter(k => site.charts[k]);
+  Object.keys(site.charts).forEach(k => { if (!order.includes(k)) order.push(k); });
+  $("#fChart").innerHTML = order.map(k => `<option value="${esc(k)}">${esc(site.names?.[k] || k)}</option>`).join("");
+  state.chart = order[0];
+}
+function fillWeeks() {
+  const c = site.charts[state.chart];
+  const byYear = {};
+  c.weeks.forEach((w, i) => (byYear[w.slice(0, 4)] ||= []).push(i));
+  $("#fWeek").innerHTML = Object.keys(byYear).sort().reverse().map(y =>
+    `<optgroup label="${y}">` + byYear[y].reverse().map(i =>
+      `<option value="${i}">${esc(dateLabel(c.weeks[i]))}</option>`).join("") + `</optgroup>`).join("");
+  state.weekIdx = c.weeks.length - 1;
+  $("#fWeek").value = String(state.weekIdx);
+  const years = Object.keys(byYear).sort().reverse();
+  if (state.py && !years.includes(state.py)) state.py = "";
+  $("#fPY").innerHTML = `<option value="">Alle jaren</option>` + years.map(y => `<option${y === state.py ? " selected" : ""}>${y}</option>`).join("");
+}
+
+function render() {
+  const c = site.charts[state.chart];
+  const list = $("#list"), status = $("#status");
+  $("#weekWrap").hidden = state.mode !== "week";
+  $("#pyWrap").hidden = state.mode !== "total";
+  const name = site.names?.[state.chart] || state.chart;
+
+  let base;
+  if (state.mode === "week") {
+    const wi = state.weekIdx, ids = c.ranks[wi], prevIds = c.ranks[wi - 1] || [];
+    const prev = {}; prevIds.forEach((id, i) => { if (id) prev[id] = i + 1; });
+    base = [];
+    ids.forEach((id, i) => { if (id) base.push({ id, pos: i + 1, prev: prev[id], hasPrev: wi > 0 }); });
+    $("#sub").textContent = `${name}, week van ${dateLabel(c.weeks[wi])}`;
+  } else {
+    const tot = totalsFor(state.chart, state.py);
+    base = tot.rows.map((r, i) => ({ ...r, pos: i + 1 }));
+    const wk = `${nf.format(tot.nWeeks)} ${tot.nWeeks === 1 ? "week" : "weken"}`;
+    $("#sub").textContent = state.py ? `${name}, totaalstand ${state.py} (${wk})` : `${name}, totaalstand over ${wk}`;
+  }
+
+  let rows = base;
+  const q = norm(state.q.trim());
+  if (q) rows = rows.filter(r => norm(info(r.id).artist + " " + info(r.id).title).includes(q));
+  if (state.status) rows = rows.filter(r => statusMatch(r.id));
+  const cmp = (k) => (a, b) => norm(info(a.id)[k]).localeCompare(norm(info(b.id)[k]), "nl") || a.pos - b.pos;
+  if (state.sort === "artist") rows = [...rows].sort(cmp("artist"));
+  else if (state.sort === "title") rows = [...rows].sort(cmp("title"));
+
+  $("#fReset").hidden = !(q || state.status || state.sort !== "pos");
+  $("#fCount").textContent = rows.length === base.length ? `${nf.format(base.length)} titels` : `${nf.format(rows.length)} van ${nf.format(base.length)} titels`;
+  status.hidden = rows.length > 0;
+  status.textContent = "Geen titels die aan deze filters voldoen.";
+
+  view = { items: rows, shown: 0, byId: new Map(rows.map(r => [r.id, r])) };
+  list.innerHTML = "";
+  showMore();
+}
+
+function showMore() {
+  const next = view.items.slice(view.shown, view.shown + PAGE);
+  $("#list").insertAdjacentHTML("beforeend", next.map(rowHtml).join(""));
+  view.shown += next.length;
+  const rest = view.items.length - view.shown;
+  $("#more").hidden = rest <= 0;
+  $("#more").textContent = `Toon meer (nog ${nf.format(rest)})`;
+}
+
+function rowHtml(r) {
+  const it = info(r.id);
+  const artist = it.artist || "", title = it.title || r.id;
+  let meta = "";
+  if (state.mode === "week") {
+    if (!r.hasPrev) meta = "";
+    else if (!r.prev) meta = `<span class="move new">Nieuw</span>`;
+    else if (r.prev > r.pos) meta = `<span class="move up" title="Vorige week ${r.prev}">▲ ${r.prev - r.pos}</span>`;
+    else if (r.prev < r.pos) meta = `<span class="move down" title="Vorige week ${r.prev}">▼ ${r.pos - r.prev}</span>`;
+    else meta = `<span class="move" title="Zelfde plaats als vorige week">=</span>`;
+  } else {
+    meta = `<span>${nf.format(r.points)} punten</span><span>${r.weeks} ${r.weeks === 1 ? "week" : "weken"} in de lijst</span><span>Beste plaats ${r.best}</span>`;
+  }
+  const zoek = encodeURIComponent(`${artist} ${title}`);
+  const yt = it.youtube ? `https://www.youtube.com/watch?v=${encodeURIComponent(it.youtube)}` : `https://www.youtube.com/results?search_query=${zoek}`;
+  const sp = `https://open.spotify.com/search/${zoek}`;
+  const ut = it.path ? `https://www.ultratop.be${it.path}` : "#";
+  const known = !!store.known[r.id], fav = !!store.fav[r.id];
+  return `<li class="row" data-id="${esc(r.id)}">
+    <span class="num">${r.pos}</span>
+    ${it.cover ? `<img class="cover" src="${esc(it.cover)}" alt="" loading="lazy" width="56" height="56" onerror="this.style.visibility='hidden'">` : `<span class="cover"></span>`}
+    <div>
+      <a class="title" href="${esc(ut)}" target="_blank" rel="noopener">${esc(title)}</a>
+      <button class="artist" data-artist="${esc(artist)}" title="Alles van ${esc(artist)} tonen">${esc(artist)}</button>
+      <div class="meta">${meta}</div>
+    </div>
+    <div class="act">
+      <button class="fav" data-fav="${esc(r.id)}" aria-pressed="${fav}" aria-label="${fav ? "Verwijder uit favorieten" : "Voeg toe aan favorieten"}">${fav ? "♥" : "♡"}</button>
+      <button class="known" data-known="${esc(r.id)}" aria-pressed="${known}">${known ? "✓ Ken ik" : "Ken ik"}</button>
+      <a href="${esc(yt)}" target="_blank" rel="noopener" title="${it.youtube ? "Video op YouTube" : "Zoeken op YouTube"}">▶ YouTube</a>
+      <a href="${esc(sp)}" target="_blank" rel="noopener" title="Zoeken op Spotify">Spotify</a>
+    </div>
+  </li>`;
+}
+
+function refreshRow(id) {
+  const li = document.querySelector(`#list li[data-id="${CSS.escape(id)}"]`);
+  const r = view.byId.get(id);
+  if (!li || !r) return;
+  if (state.status && !statusMatch(id)) {
+    li.remove();
+    view.items = view.items.filter(x => x.id !== id);
+    view.shown--; view.byId.delete(id);
+    $("#fCount").textContent = `${nf.format(view.items.length)} titels na filter`;
+    return;
+  }
+  li.outerHTML = rowHtml(r);
+}
+
+/* Gebeurtenissen */
+$("#fChart").onchange = e => { state.chart = e.target.value; fillWeeks(); render(); };
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+  state.mode = b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  render();
+});
+$("#fWeek").onchange = e => { state.weekIdx = +e.target.value; render(); };
+$("#fPY").onchange = e => { state.py = e.target.value; render(); };
+$("#fStatus").onchange = e => { state.status = e.target.value; render(); };
+$("#fSort").onchange = e => { state.sort = e.target.value; render(); };
+let searchTimer;
+$(".search").oninput = e => { state.q = e.target.value; clearTimeout(searchTimer); searchTimer = setTimeout(render, 150); };
+$("#fReset").onclick = () => {
+  Object.assign(state, { q: "", status: "", sort: "pos" });
+  $(".search").value = ""; $("#fStatus").value = ""; $("#fSort").value = "pos";
+  render();
+};
+$("#list").onclick = e => {
+  const f = e.target.closest("[data-fav]");
+  if (f) { const id = f.dataset.fav; if (store.fav[id]) delete store.fav[id]; else store.fav[id] = 1; saveStore(); refreshRow(id); return; }
+  const k = e.target.closest("[data-known]");
+  if (k) { const id = k.dataset.known; if (store.known[id]) delete store.known[id]; else store.known[id] = 1; saveStore(); refreshRow(id); return; }
+  const a = e.target.closest("[data-artist]");
+  if (a) {
+    // Alles van deze artiest: totaalstand over alle jaren, gefilterd op de naam
+    state.q = a.dataset.artist; $(".search").value = state.q;
+    state.mode = "total"; state.py = ""; $("#fPY").value = "";
+    document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x.dataset.mode === "total"));
+    render(); window.scrollTo({ top: 0 });
+  }
+};
+$("#more").onclick = showMore;
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver(es => { if (es[0].isIntersecting && !$("#more").hidden) showMore(); }, { rootMargin: "600px" }).observe($("#more"));
+}
+$("#exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(store, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `hitparade-backup-${today}.json`; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("#importFile").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const s = JSON.parse(await file.text());
+    store = { known: s.known || {}, fav: s.fav || {} }; saveStore(); render();
+    alert("Back-up teruggezet.");
+  } catch { alert("Dit bestand is geen geldige back-up."); }
+  e.target.value = "";
+};
+
+/* Start */
+Promise.all([
+  fetch(`data/site.json?t=${Date.now()}`).then(r => r.ok ? r.json() : Promise.reject()),
+  fetch(`data/items.json?t=${Date.now()}`).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+]).then(([s, it]) => {
+  site = s; items = it;
+  if (!Object.keys(site.charts || {}).length) throw new Error();
+  fillCharts(); fillWeeks(); render();
+}).catch(() => {
+  $("#sub").textContent = "";
+  $("#status").textContent = "De gegevens konden niet geladen worden. Controleer of update.bat al minstens één keer gelukt is en de map data op GitHub staat.";
+});
+</script>
+</body>
+</html>
