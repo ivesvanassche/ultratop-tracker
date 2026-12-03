@@ -139,6 +139,12 @@ footer .credit { flex-basis: 100%; font-size: .8rem; }
     <div class="filters">
       <label id="weekWrap">Week van <select id="fWeek"></select></label>
       <label id="pyWrap" hidden>Punten uit <select id="fPY"><option value="">Alle jaren</option></select></label>
+      <label id="scoreWrap" hidden>Telling
+        <select id="fScore">
+          <option value="vast">Vaste punten per plaats</option>
+          <option value="lengte">Volgens lijstlengte</option>
+        </select>
+      </label>
       <label>Toon
         <select id="fStatus">
           <option value="">Alles</option>
@@ -169,14 +175,14 @@ footer .credit { flex-basis: 100%; font-size: .8rem; }
     <span>Wat je kent en je favorieten worden in deze browser bewaard.</span>
     <button id="exportBtn">Back-up downloaden</button>
     <label class="btn">Back-up terugzetten<input type="file" id="importFile" accept="application/json" hidden></label>
-    <span class="credit">Hitlijsten: Ultratop. Plaats 1 krijgt evenveel punten als de lijst lang is.</span>
+    <span class="credit">Hitlijsten: Ultratop. Vaste punten: plaats 1 krijgt altijd evenveel punten als de langste lijst ooit (bv. 200 bij de albums), elke plaats lager één punt minder. Volgens lijstlengte: plaats 1 krijgt evenveel punten als de lijst die week lang was.</span>
   </footer>
 </div>
 
 <script>
 const KEY = "ultratop-tracker-v1";
 const PAGE = 100;
-const state = { chart: null, mode: "week", weekIdx: null, py: "", q: "", status: "", sort: "pos" };
+const state = { chart: null, mode: "week", weekIdx: null, py: "", q: "", status: "", sort: "pos", score: "vast" };
 let site = null, items = {};
 let store = loadStore();
 let view = { items: [], shown: 0, byId: new Map() };
@@ -204,11 +210,19 @@ function statusMatch(id) {
   return true;
 }
 
-/* Totaalstand, eventueel alleen punten uit één jaar */
+/* Totaalstand, eventueel alleen punten uit één jaar.
+   Twee puntentellingen:
+   - vast:   plaats 1 krijgt altijd evenveel punten (de langste lijst ooit, bv. 200 bij de albums),
+             plaats 2 één punt minder, ... ongeacht hoe lang de lijst die week was.
+   - lengte: plaats 1 krijgt evenveel punten als de lijst die week lang was. */
+function maxLengte(chart) {
+  const c = site.charts[chart];
+  return c._max ||= Math.max(...c.ranks.map(r => r.length));
+}
 function totalsFor(chart, py) {
   const key = chart + "|" + py;
   if (totalsCache[key]) return totalsCache[key];
-  const c = site.charts[chart];
+  const c = site.charts[chart], MAX = maxLengte(chart);
   const agg = new Map();
   let nWeeks = 0;
   c.weeks.forEach((w, wi) => {
@@ -218,15 +232,17 @@ function totalsFor(chart, py) {
     ids.forEach((id, i) => {
       if (!id) return;
       let a = agg.get(id);
-      if (!a) agg.set(id, a = { id, points: 0, weeks: 0, best: 9999 });
-      a.points += len - i;
-      a.weeks++;
+      if (!a) agg.set(id, a = { id, vast: 0, lengte: 0, weeks: 0, best: 9999, last: 0 });
+      a.vast += MAX - i;
+      a.lengte += len - i;
+      a.weeks++; a.last = wi;
       if (i + 1 < a.best) a.best = i + 1;
     });
   });
-  const rows = [...agg.values()].sort((a, b) => b.points - a.points);
-  return (totalsCache[key] = { rows, nWeeks });
+  return (totalsCache[key] = { rows: [...agg.values()], nWeeks });
 }
+// meeste punten eerst (volgens de gekozen telling); bij gelijke stand wint het laatst genoteerde
+const volgensScore = rows => rows.slice().sort((a, b) => b[state.score] - a[state.score] || b.last - a.last);
 
 /* Keuzelijsten */
 function fillCharts() {
@@ -253,7 +269,7 @@ function render() {
   const c = site.charts[state.chart];
   const list = $("#list"), status = $("#status");
   $("#weekWrap").hidden = state.mode !== "week";
-  $("#pyWrap").hidden = state.mode !== "total";
+  $("#pyWrap").hidden = $("#scoreWrap").hidden = state.mode !== "total";
   const name = site.names?.[state.chart] || state.chart;
 
   let base;
@@ -265,7 +281,7 @@ function render() {
     $("#sub").textContent = `${name}, week van ${dateLabel(c.weeks[wi])}`;
   } else {
     const tot = totalsFor(state.chart, state.py);
-    base = tot.rows.map((r, i) => ({ ...r, pos: i + 1 }));
+    base = volgensScore(tot.rows).map((r, i) => ({ ...r, pos: i + 1 }));
     const wk = `${nf.format(tot.nWeeks)} ${tot.nWeeks === 1 ? "week" : "weken"}`;
     $("#sub").textContent = state.py ? `${name}, totaalstand ${state.py} (${wk})` : `${name}, totaalstand over ${wk}`;
   }
@@ -308,7 +324,8 @@ function rowHtml(r) {
     else if (r.prev < r.pos) meta = `<span class="move down" title="Vorige week ${r.prev}">▼ ${r.pos - r.prev}</span>`;
     else meta = `<span class="move" title="Zelfde plaats als vorige week">=</span>`;
   } else {
-    meta = `<span>${nf.format(r.points)} punten</span><span>${r.weeks} ${r.weeks === 1 ? "week" : "weken"} in de lijst</span><span>Beste plaats ${r.best}</span>`;
+    const ander = state.score === "vast" ? ["lengte", "volgens lijstlengte"] : ["vast", "vaste punten"];
+    meta = `<span><b>${nf.format(r[state.score])} punten</b></span><span title="Andere puntentelling">${nf.format(r[ander[0]])} ${ander[1]}</span><span>${r.weeks} ${r.weeks === 1 ? "week" : "weken"} in de lijst</span><span>Beste plaats ${r.best}</span>`;
   }
   const zoek = encodeURIComponent(`${artist} ${title}`);
   const yt = it.youtube ? `https://www.youtube.com/watch?v=${encodeURIComponent(it.youtube)}` : `https://www.youtube.com/results?search_query=${zoek}`;
@@ -355,6 +372,7 @@ document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
 });
 $("#fWeek").onchange = e => { state.weekIdx = +e.target.value; render(); };
 $("#fPY").onchange = e => { state.py = e.target.value; render(); };
+$("#fScore").onchange = e => { state.score = e.target.value; render(); };
 $("#fStatus").onchange = e => { state.status = e.target.value; render(); };
 $("#fSort").onchange = e => { state.sort = e.target.value; render(); };
 let searchTimer;

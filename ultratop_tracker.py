@@ -224,17 +224,26 @@ def verwerk_lijst(chart: str, datum: str, rows: list[dict], items: dict) -> list
 
 
 def write_totals(history: list[dict]) -> None:
-    agg = defaultdict(lambda: {"points": 0, "weeks": 0, "best": 9999, "last_rank": "", "last_week": ""})
+    # Vaste punten: plaats 1 krijgt altijd evenveel punten als de langste lijst ooit
+    # (bv. 200 bij de albums), ongeacht hoe lang de lijst die week was.
+    # "points" blijft de telling volgens de lijstlengte van die week.
+    max_lengte: dict = defaultdict(int)
+    for h in history:
+        max_lengte[h["chart"]] = max(max_lengte[h["chart"]], int(h["rank"]))
+    agg = defaultdict(lambda: {"points_vast": 0, "points": 0, "weeks": 0, "best": 9999, "last_rank": "", "last_week": ""})
     for h in sorted(history, key=lambda x: x["week"]):
         a = agg[(h["chart"], h["id"])]
         a["artist"], a["title"] = h["artist"], h["title"]
+        a["points_vast"] += max_lengte[h["chart"]] + 1 - int(h["rank"])
         a["points"] += int(h["points"])
         a["weeks"] += 1
         a["best"] = min(a["best"], int(h["rank"]))
         a["last_rank"], a["last_week"] = h["rank"], h["week"]
     rows = [{"chart": c, "id": i, **a} for (c, i), a in agg.items()]
-    rows.sort(key=lambda x: (x["chart"], -x["points"]))
-    fields = ["chart", "points", "artist", "title", "weeks", "best", "last_rank", "last_week", "id"]
+    # per lijst: meeste vaste punten eerst, bij gelijke stand het laatst genoteerde
+    rows.sort(key=lambda x: (x["points_vast"], x["last_week"]), reverse=True)
+    rows.sort(key=lambda x: x["chart"])
+    fields = ["chart", "points_vast", "points", "artist", "title", "weeks", "best", "last_rank", "last_week", "id"]
     DATA.mkdir(exist_ok=True)
     with TOTALS.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
