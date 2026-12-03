@@ -22,6 +22,7 @@ Een lijst uitzetten: zet `"actief": False` bij die lijst bovenaan `ultratop_trac
 
 - `ultratop_tracker.py`: haalt de lijsten van deze week op.
 - `backfill.py`: haalt oude weken op uit het archief van Ultratop.
+- `index.html`: de website (GitHub Pages).
 - `data/history.csv`: alle wekelijkse noteringen.
 - `data/totals.csv`: totaalstand per nummer/album en per lijst.
 - `data/items.json`: artiest, titel, hoes en YouTube-video per nummer/album.
@@ -40,3 +41,9 @@ Ultratop blokkeert de servers van GitHub, daarom draait het ophalen op een pc th
 - `update.bat`: haalt de lijsten van deze week op en zet ze op GitHub (wekelijks via de Taakplanner).
 - `historiek.bat`: vraagt een periode en haalt oude weken op (dubbelklikken).
 - Het logboek van de wekelijkse run staat in `update-log.txt` (wordt niet naar GitHub gestuurd).
+
+## Spotify-playlist van je selectie
+
+Knop "Spotify-playlist van deze selectie": maakt van de lijst zoals je ze ziet een privé-playlist.
+Bij singles de nummers; bij albumlijsten alle nummers van elk album. Gebruikt dezelfde Spotify-app
+als de VRT-site: voeg in je Spotify-app ook de Redirect URI `https://ivesvanassche.github.io/ultratop-tracker/` toe.
