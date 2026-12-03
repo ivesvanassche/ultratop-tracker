@@ -732,18 +732,34 @@ async function spZoek(art, tit) {
   return "";
 }
 
-// Een album zoeken en al zijn nummers ophalen (voor de albumlijsten)
+// Een album zoeken en al zijn nummers ophalen (voor de albumlijsten).
+// Spotify geeft bij zoeken naar albums ook singles terug; daarom vergelijken we de beste 10 resultaten.
+const SP_GEEN_ARTIEST = /^(various( artists)?|verschillende artiesten|diverse artiesten|diverse|va|soundtrack|original soundtrack|ost|original (motion picture )?(game )?soundtrack|compilation|compilatie|cast|original cast)$/i;
 async function spZoekAlbum(art, tit) {
-  const k = "album\t" + spFold(art).trim() + "\t" + spFold(tit).trim();
+  const k = "album2\t" + spFold(art).trim() + "\t" + spFold(tit).trim();   // album2: nieuwe zoekwijze
   if (k in spCache) return spCache[k];
   const zonderHaakjes = s => s.replace(/\s*[(\[][^)\]]*[)\]]\s*/g, " ").replace(/["]/g, "").trim();
+  const vgl = s => spFold(zonderHaakjes(s)).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const geenArtiest = SP_GEEN_ARTIEST.test(art.trim());
   const hoofdArtiest = zonderHaakjes(art).split(/\s+(?:&|x|feat\.?|ft\.?|en|and|with)\s+|,\s*/i)[0];
-  const various = /^(various|verschillende|diverse)/i.test(art);
-  const vragen = various ? [`album:${zonderHaakjes(tit)}`] : [`album:${zonderHaakjes(tit)} artist:${hoofdArtiest}`, `${hoofdArtiest} ${zonderHaakjes(tit)}`];
+  const titel = zonderHaakjes(tit), doel = vgl(tit);
+  const vragen = geenArtiest ? [`album:${titel}`, titel] : [`album:${titel} artist:${hoofdArtiest}`, `${hoofdArtiest} ${titel}`, `album:${titel}`];
+  // score: echte albums boven singles, juiste titel, juiste artiest, meer nummers
+  const score = a => {
+    const naam = vgl(a.name || "");
+    let p = 0;
+    if (naam === doel) p += 6; else if (naam.includes(doel) || doel.includes(naam)) p += 3;
+    if (a.album_type === "album" || a.album_type === "compilation") p += 4;
+    if ((a.total_tracks || 0) > 3) p += 2;
+    if (!geenArtiest && (a.artists || []).some(x => vgl(x.name).includes(vgl(hoofdArtiest)))) p += 3;
+    return p + Math.min(a.total_tracks || 0, 40) / 100;   // bij gelijke stand: het grootste album
+  };
   let album = null;
   for (const q of vragen) {
-    const j = await sp("GET", "/search?" + new URLSearchParams({ q, type: "album", limit: "1", market: "BE" }));
-    album = j.albums?.items?.[0]; if (album) break;
+    const j = await sp("GET", "/search?" + new URLSearchParams({ q, type: "album", limit: "10", market: "BE" }));
+    const kandidaten = (j.albums?.items || []).filter(Boolean).sort((x, y) => score(y) - score(x));
+    if (kandidaten[0] && (!album || score(kandidaten[0]) > score(album))) album = kandidaten[0];
+    if (album && score(album) >= 10) break;   // titel klopt en het is een echt album: goed genoeg
   }
   const uris = [];
   if (album) {
