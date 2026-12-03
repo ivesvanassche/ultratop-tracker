@@ -22,6 +22,8 @@ from pathlib import Path
 
 import requests
 
+from genres import Genres
+
 # Zet "actief" op False voor lijsten die je niet wilt volgen.
 CHARTS = {
     "vl-singles":     {"lang": "nl", "cat": "ultratop50",     "naam": "Singles Vlaanderen",        "actief": True},
@@ -79,6 +81,8 @@ DATA = Path("data")
 HISTORY = DATA / "history.csv"
 TOTALS = DATA / "totals.csv"
 ITEMS = DATA / "items.json"
+GENRES = DATA / "genres.json"
+GENRES_PER_RUN = 1500   # zoveel nieuwe titels per wekelijkse run opzoeken bij Deezer (genres.bat doet de rest)
 SITE = DATA / "site.json"
 HIST_FIELDS = ["week", "chart", "rank", "points", "id", "artist", "title"]
 
@@ -275,7 +279,33 @@ def write_site(history: list[dict]) -> None:
 
 # ---------- Huidige week ----------
 
+def vul_genres(max_nieuw: int = GENRES_PER_RUN) -> None:
+    """Genres opzoeken bij Deezer (recentste titels eerst) en in items.json zetten."""
+    history, items = load_history(), load_items()
+    laatst: dict = {}
+    for h in history:
+        if h["week"] > laatst.get(h["id"], ""):
+            laatst[h["id"]] = h["week"]
+    soort = lambda iid: "nummer" if iid.startswith("song") else "album"
+    volgorde = sorted((i for i in items if i in laatst), key=lambda i: laatst[i], reverse=True)
+    g = Genres(GENRES)
+    try:
+        g.vul([(items[i].get("artist", ""), items[i].get("title", ""), soort(i)) for i in volgorde], max_nieuw=max_nieuw)
+    except Exception as e:   # genres zijn extra: een probleem bij Deezer mag de rest niet tegenhouden
+        print(f"Genres ophalen lukte niet ({type(e).__name__}); volgende keer opnieuw.")
+    for i, it in items.items():
+        gl = g.voor(it.get("artist", ""), it.get("title", ""), soort(i))
+        if gl:
+            it["genres"] = gl
+        else:
+            it.pop("genres", None)
+    ITEMS.write_text(json.dumps(items, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+
+
 def main() -> int:
+    if len(sys.argv) > 2 and sys.argv[1] == "--genres":   # alleen genres: python ultratop_tracker.py --genres 0
+        vul_genres(int(sys.argv[2]))
+        return 0
     DATA.mkdir(exist_ok=True)
     history = load_history()
     done = {(h["week"], h["chart"]) for h in history}
@@ -310,6 +340,7 @@ def main() -> int:
         bewaar(nieuw, items)
         history = load_history()
     write_totals(history)
+    vul_genres()
     print(f"Klaar: {len(nieuw)} noteringen toegevoegd.")
     if fouten and not nieuw and len(fouten) == len(actieve_lijsten()):
         print("Geen enkele lijst kon opgehaald worden.")

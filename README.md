@@ -27,6 +27,7 @@ Een lijst uitzetten: zet `"actief": False` bij die lijst bovenaan `ultratop_trac
 - `data/totals.csv`: totaalstand per nummer/album en per lijst.
 - `data/items.json`: artiest, titel, hoes en YouTube-video per nummer/album.
 - `data/site.json`: compacte versie voor de website.
+- `data/genres.json`: genres per titel (van Deezer).
 
 ## Workflows (tab Actions)
 
@@ -47,3 +48,12 @@ Ultratop blokkeert de servers van GitHub, daarom draait het ophalen op een pc th
 Knop "Spotify-playlist van deze selectie": maakt van de lijst zoals je ze ziet een privé-playlist.
 Bij singles de nummers; bij albumlijsten alle nummers van elk album. Gebruikt dezelfde Spotify-app
 als de VRT-site: voeg in je Spotify-app ook de Redirect URI `https://ivesvanassche.github.io/ultratop-tracker/` toe.
+
+## Genres
+
+`genres.py` zoekt genres op bij Deezer (gratis, geen sleutel nodig). Deezer kent genres per album;
+een nummer krijgt de genres van het album waarop het staat. Alles wordt onthouden in `data/genres.json`,
+zodat elke titel maar één keer opgezocht wordt. Per run worden maximaal 1500 nieuwe titels opgezocht,
+de recentste eerst; de rest volgt in de volgende runs.
+Voor het hele archief in één keer: dubbelklik op `genres.bat` (kan een nacht duren; je mag het
+venster sluiten en later opnieuw starten).

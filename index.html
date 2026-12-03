@@ -88,7 +88,9 @@ ol.list { list-style: none; margin: 0; padding: 0; }
 .cover { width: 3.5rem; height: 3.5rem; border-radius: 4px; object-fit: cover; background: var(--line); display: block; }
 .title { color: var(--ink); font-weight: 700; font-size: 1.05rem; text-decoration: none; }
 .title:hover { text-decoration: underline; text-underline-offset: 3px; }
-.artist { display: block; color: var(--muted); background: none; border: 0; padding: 0; font: 500 .95rem/1.35 "Archivo", sans-serif; cursor: pointer; text-align: left; }
+.genre { color: var(--muted); font-size: .8rem; margin-left: .45rem; }
+.genre::before { content: "· "; }
+.artist { display: inline; color: var(--muted); background: none; border: 0; padding: 0; font: 500 .95rem/1.35 "Archivo", sans-serif; cursor: pointer; text-align: left; }
 .artist:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .meta { display: flex; flex-wrap: wrap; gap: .15rem 1rem; color: var(--muted); font-size: .85rem; margin-top: .1rem; }
 .move { font-weight: 700; }
@@ -198,6 +200,7 @@ footer .credit { flex-basis: 100%; font-size: .8rem; }
           <option value="lengte">Volgens lijstlengte</option>
         </select>
       </label>
+      <label id="genreWrap">Genre <select id="fGenre"><option value="">Alle genres</option></select></label>
       <label>Toon
         <select id="fStatus">
           <option value="">Alles</option>
@@ -244,7 +247,7 @@ footer .credit { flex-basis: 100%; font-size: .8rem; }
 <script>
 const KEY = "ultratop-tracker-v1";
 const PAGE = 100;
-const state = { chart: null, mode: "week", weekIdx: null, py: "", q: "", status: "", sort: "pos", score: "vast" };
+const state = { chart: null, mode: "week", weekIdx: null, py: "", q: "", status: "", sort: "pos", score: "vast", genre: "" };
 let site = null, items = {};
 let store = loadStore();
 let view = { items: [], shown: 0, byId: new Map() };
@@ -351,15 +354,26 @@ function render() {
     $("#sub").textContent = state.py ? `${name}, totaalstand ${state.py} (${wk})` : `${name}, totaalstand over ${wk}`;
   }
 
+  // genres in deze lijst (voor de keuzelijst)
+  const genres = [...new Set(base.flatMap(r => info(r.id).genres || []))].sort((a, b) => a.localeCompare(b, "nl"));
+  if (state.genre && !genres.includes(state.genre)) state.genre = "";
+  const gSel = $("#fGenre"), gKey = genres.join("|");
+  if (gSel.dataset.key !== gKey) {
+    gSel.dataset.key = gKey;
+    gSel.innerHTML = `<option value="">Alle genres</option>` + genres.map(g => `<option${g === state.genre ? " selected" : ""}>${esc(g)}</option>`).join("");
+  }
+  $("#genreWrap").hidden = !genres.length;
+
   let rows = base;
   const q = norm(state.q.trim());
   if (q) rows = rows.filter(r => norm(info(r.id).artist + " " + info(r.id).title).includes(q));
   if (state.status) rows = rows.filter(r => statusMatch(r.id));
+  if (state.genre) rows = rows.filter(r => (info(r.id).genres || []).includes(state.genre));
   const cmp = (k) => (a, b) => norm(info(a.id)[k]).localeCompare(norm(info(b.id)[k]), "nl") || a.pos - b.pos;
   if (state.sort === "artist") rows = [...rows].sort(cmp("artist"));
   else if (state.sort === "title") rows = [...rows].sort(cmp("title"));
 
-  $("#fReset").hidden = !(q || state.status || state.sort !== "pos");
+  $("#fReset").hidden = !(q || state.status || state.genre || state.sort !== "pos");
   $("#fCount").textContent = rows.length === base.length ? `${nf.format(base.length)} titels` : `${nf.format(rows.length)} van ${nf.format(base.length)} titels`;
   status.hidden = rows.length > 0;
   status.textContent = "Geen titels die aan deze filters voldoen.";
@@ -402,7 +416,7 @@ function rowHtml(r) {
     ${it.cover ? `<img class="cover" src="${esc(it.cover)}" alt="" loading="lazy" width="56" height="56" onerror="this.style.visibility='hidden'">` : `<span class="cover"></span>`}
     <div>
       <a class="title" href="${esc(ut)}" target="_blank" rel="noopener">${esc(title)}</a>
-      <button class="artist" data-artist="${esc(artist)}" title="Alles van ${esc(artist)} tonen">${esc(artist)}</button>
+      <div><button class="artist" data-artist="${esc(artist)}" title="Alles van ${esc(artist)} tonen">${esc(artist)}</button>${(it.genres || []).length ? `<span class="genre">${esc(it.genres.join(", "))}</span>` : ""}</div>
       <div class="meta">${meta}</div>
     </div>
     <div class="act">
@@ -439,12 +453,13 @@ $("#fWeek").onchange = e => { state.weekIdx = +e.target.value; render(); };
 $("#fPY").onchange = e => { state.py = e.target.value; render(); };
 $("#fScore").onchange = e => { state.score = e.target.value; render(); };
 $("#fStatus").onchange = e => { state.status = e.target.value; render(); };
+$("#fGenre").onchange = e => { state.genre = e.target.value; render(); };
 $("#fSort").onchange = e => { state.sort = e.target.value; render(); };
 let searchTimer;
 $(".search").oninput = e => { state.q = e.target.value; clearTimeout(searchTimer); searchTimer = setTimeout(render, 150); };
 $("#fReset").onclick = () => {
-  Object.assign(state, { q: "", status: "", sort: "pos" });
-  $(".search").value = ""; $("#fStatus").value = ""; $("#fSort").value = "pos";
+  Object.assign(state, { q: "", status: "", sort: "pos", genre: "" });
+  $(".search").value = ""; $("#fStatus").value = ""; $("#fSort").value = "pos"; $("#fGenre").value = "";
   render();
 };
 $("#list").onclick = e => {
@@ -781,7 +796,7 @@ function spSelectie() {
 function spStandaardNaam() {
   const c = site.charts[state.chart], lijst = site.names?.[state.chart] || state.chart;
   const wanneer = state.mode === "week" ? `week van ${dateLabel(c.weeks[state.weekIdx])}` : (state.py ? `totaalstand ${state.py}` : "totaalstand");
-  const q = state.q.trim() ? ` · "${state.q.trim()}"` : "";
+  const q = (state.genre ? ` · ${state.genre}` : "") + (state.q.trim() ? ` · "${state.q.trim()}"` : "");
   return `Hitparade · ${lijst} · ${wanneer}${q}`;
 }
 /* ---------- Venster ---------- */
@@ -899,6 +914,7 @@ async function spStart() {
     Object.assign(state, filters, { weekIdx: week });
     $("#fWeek").value = String(state.weekIdx); $("#fPY").value = state.py; $(".search").value = state.q;
     $("#fStatus").value = state.status; $("#fSort").value = state.sort; if ($("#fScore")) $("#fScore").value = state.score;
+    $("#fGenre").dataset.key = "";   // keuzelijst opnieuw opbouwen met het gekozen genre
     document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x.dataset.mode === state.mode));
     render();
   }
