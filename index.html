@@ -77,13 +77,18 @@ select { cursor: pointer; }
 .status { color: var(--muted); padding: 2rem 0; }
 ol.list { list-style: none; margin: 0; padding: 0; }
 .row {
-  display: grid; grid-template-columns: 4.6rem 3.5rem 1fr auto;
+  display: grid; grid-template-columns: auto 3.5rem 1fr auto;
   gap: .3rem 1rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--line);
 }
 .num {
   font-weight: 800; font-variation-settings: "wdth" 125; font-size: 2.3rem; line-height: 1;
-  text-align: right; font-variant-numeric: tabular-nums;
+  text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;
+  /* even breed als het grootste plaatsnummer in de lijst (--cijfers), zodat de kolom recht blijft */
+  min-width: calc(var(--cijfers, 3) * 1ch);
 }
+/* lange plaatsnummers (totaalstand) iets kleiner */
+.list[data-cijfers="4"] .num { font-size: 1.9rem; }
+.list[data-cijfers="5"] .num, .list[data-cijfers="6"] .num { font-size: 1.6rem; }
 .row:nth-child(-n+3) .num { color: var(--accent); }
 .cover { width: 3.5rem; height: 3.5rem; border-radius: 4px; object-fit: cover; background: var(--line); display: block; }
 .title { color: var(--ink); font-weight: 700; font-size: 1.05rem; text-decoration: none; }
@@ -116,8 +121,9 @@ footer button, footer label.btn { font: 600 .85rem/1 "Archivo", sans-serif; colo
 footer .credit { flex-basis: 100%; font-size: .8rem; }
 
 @media (max-width: 40rem) {
-  .row { grid-template-columns: 2.6rem 3rem 1fr; }
-  .num { font-size: 1.5rem; }
+  .row { grid-template-columns: auto 3rem 1fr; }
+  .num, .list[data-cijfers] .num { font-size: 1.5rem; }
+  .list[data-cijfers="5"] .num, .list[data-cijfers="6"] .num { font-size: 1.2rem; }
   .cover { width: 3rem; height: 3rem; }
   .act { grid-column: 2 / -1; justify-content: flex-start; }
   .controls { position: static; }
@@ -379,6 +385,8 @@ function render() {
   status.textContent = "Geen titels die aan deze filters voldoen.";
 
   view = { items: rows, shown: 0, byId: new Map(rows.map(r => [r.id, r])) };
+  const cijfers = Math.max(2, String(rows.reduce((m, r) => Math.max(m, r.pos), 0)).length);
+  $("#list").dataset.cijfers = cijfers; $("#list").style.setProperty("--cijfers", cijfers);
   list.innerHTML = "";
   showMore();
 }
