@@ -46,6 +46,8 @@ Ultratop blokkeert de servers van GitHub, daarom draait het ophalen op een pc th
 ## Spotify-playlist van je selectie
 
 Knop "Spotify-playlist van deze selectie": maakt van de lijst zoals je ze ziet een privé-playlist.
+Kies "In de volgorde van de lijst" of "Willekeurig": dan worden de nummers gewogen geloot; wie meer punten
+heeft (totaalstand, of hoger in de lijst van die week) maakt veel meer kans. Elke keer een andere playlist.
 Bij singles de nummers; bij albumlijsten alle nummers van elk album. Gebruikt dezelfde Spotify-app
 als de VRT-site: voeg in je Spotify-app ook de Redirect URI `https://ivesvanassche.github.io/ultratop-tracker/` toe.
 

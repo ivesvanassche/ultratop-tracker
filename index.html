@@ -160,6 +160,7 @@ footer .credit { flex-basis: 100%; font-size: .8rem; }
 #spDlg .close { font: 600 1.5rem/1 sans-serif; background: none; border: 0; color: var(--muted); cursor: pointer; align-self: start; padding: .2rem .4rem; }
 #spDlg .dlg-body { padding: 1rem 1.3rem 1.4rem; display: grid; gap: 1rem; }
 #spBody p { margin: 0; }
+.sp-veld[hidden] { display: none; }
 .sp-code { font: 600 .9rem/1.4 ui-monospace, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; user-select: all; word-break: break-all; }
 .sp-veld { display: grid; gap: .35rem; font-weight: 600; font-size: .92rem; }
 .sp-veld input, .sp-veld select { font: 500 .95rem/1.3 "Archivo", sans-serif; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .7rem; }
@@ -799,7 +800,18 @@ async function spZoekAlbum(art, tit) {
 /* De nummers in de huidige selectie, in de volgorde van de lijst */
 const spIsAlbum = () => /albums|compilaties|klassiek/.test(state.chart);
 function spSelectie() {
-  return view.items.map(r => [info(r.id).artist || "", info(r.id).title || ""]).filter(([a, t]) => t);
+  return view.items.map(r => [info(r.id).artist || "", info(r.id).title || "", spPunten(r)]).filter(([a, t]) => t);
+}
+// Punten van een rij: in de totaalstand de gekozen telling, bij één week plaats 1 = lengte van de lijst
+function spPunten(r) {
+  if (state.mode === "total") return Math.max(1, r[state.score] || 1);
+  return Math.max(1, site.charts[state.chart].ranks[state.weekIdx].length - r.pos + 1);
+}
+/* Gewogen willekeurige volgorde (Efraimidis-Spirakis): elk nummer krijgt sleutel u^(1/gewicht),
+   hoogste sleutels eerst. Een nummer met 10x meer gewicht heeft veel meer kans om vooraan te staan. */
+function spGewogenWillekeurig(nummers, sterkte) {
+  return nummers.map(x => [Math.pow(Math.random(), 1 / Math.pow(x[2], sterkte)), x])
+    .sort((a, b) => b[0] - a[0]).map(([, x]) => x);
 }
 function spStandaardNaam() {
   const c = site.charts[state.chart], lijst = site.names?.[state.chart] || state.chart;
@@ -825,23 +837,37 @@ function spToonInstellen() {
     lsSet(SP_CLIENT_KEY, v); spToonFormulier();
   };
 }
+const SP_KEUZE_KEY = "hitparade-spotify-keuze";
 function spToonFormulier() {
   const nummers = spSelectie(), n = nummers.length, album = spIsAlbum();
   const wat = album ? "albums" : "nummers", stand = album ? 10 : 50;
   if (!n) { spBody().innerHTML = `<p>Er staan geen ${wat} in je huidige selectie.</p>`; return; }
   const keuzes = (album ? [5, 10, 25, 50, 100] : [25, 50, 100, 250, 500]).filter(k => k < n);
   const ingelogd = !!lsGet(SP_AUTH_KEY);
+  const vorig = (() => { try { return JSON.parse(lsGet(SP_KEUZE_KEY)) || {}; } catch { return {}; } })();
   spBody().innerHTML = `
     <label class="sp-veld">Naam van de playlist <input id="spNaam" value="${esc(spStandaardNaam())}"></label>
-    <label class="sp-veld">Welke ${wat}
+    <label class="sp-veld">Hoe kiezen
+      <select id="spKeuze">
+        <option value="lijst"${vorig.keuze !== "random" ? " selected" : ""}>In de volgorde van de lijst</option>
+        <option value="random"${vorig.keuze === "random" ? " selected" : ""}>Willekeurig, ${wat} met veel punten maken meer kans</option>
+      </select>
+    </label>
+    <label class="sp-veld" id="spSterkteVeld">Voorkeur voor ${wat} met veel punten
+      <select id="spSterkte">
+        <option value="0.5"${vorig.sterkte === "0.5" ? " selected" : ""}>Licht</option>
+        <option value="1"${!["0.5", "2"].includes(vorig.sterkte) ? " selected" : ""}>Sterk (dubbel zoveel punten = dubbel zoveel kans)</option>
+        <option value="2"${vorig.sterkte === "2" ? " selected" : ""}>Heel sterk (dubbel zoveel punten = 4x zoveel kans)</option>
+      </select>
+    </label>
+    <label class="sp-veld">Hoeveel ${wat}
       <select id="spAantal">
-        ${keuzes.map(k => `<option value="${k}"${k === stand ? " selected" : ""}>De eerste ${k}</option>`).join("")}
+        ${keuzes.map(k => `<option value="${k}"${k === stand ? " selected" : ""}>${k}</option>`).join("")}
         <option value="${n}"${n <= stand ? " selected" : ""}>Alle ${nf.format(n)} ${wat}</option>
       </select>
     </label>
-    <p class="sp-uitleg">${album
-      ? "Van elk album komen alle nummers in de playlist, album na album in de volgorde van je lijst."
-      : "De nummers komen in dezelfde volgorde als in je lijst."}
+    <p class="sp-uitleg" id="spUitlegKeuze"></p>
+    <p class="sp-uitleg">
       De playlist is privé; je kunt ze in Spotify openbaar maken.
       Alles wordt op Spotify opgezocht; de tweede keer gaat het sneller.</p>
     <div class="sp-acties">
@@ -849,8 +875,21 @@ function spToonFormulier() {
       <button class="sp-link" id="spAnders">Andere Client ID</button>
     </div>`;
   $("#spAnders").onclick = () => { lsSet(SP_CLIENT_KEY, null); lsSet(SP_AUTH_KEY, null); spToonInstellen(); };
+  const toon = () => {
+    const r = $("#spKeuze").value === "random";
+    $("#spSterkteVeld").hidden = !r;
+    const nm = $("#spNaam"), std = spStandaardNaam();
+    if (nm.value === std || nm.value === std + " · willekeurig") nm.value = std + (r ? " · willekeurig" : "");
+    $("#spUitlegKeuze").textContent = r
+      ? `Elke keer een andere selectie: ${wat} met meer punten (${state.mode === "total" ? "in de totaalstand" : "hoger in de lijst"}) maken veel meer kans, maar elk ${album ? "album" : "nummer"} kan erin komen.` + (album ? " Van elk gekozen album komen alle nummers in de playlist." : "")
+      : (album ? "Van elk album komen alle nummers in de playlist, album na album in de volgorde van je lijst." : "De eerste nummers uit je lijst, in dezelfde volgorde.");
+  };
+  $("#spKeuze").onchange = toon; toon();
   $("#spMaak").onclick = async () => {
-    const wacht = { naam: $("#spNaam").value.trim() || spStandaardNaam(), nummers: nummers.slice(0, +$("#spAantal").value), album };
+    const keuze = $("#spKeuze").value, sterkte = $("#spSterkte").value;
+    lsSet(SP_KEUZE_KEY, JSON.stringify({ keuze, sterkte }));
+    const volgorde = keuze === "random" ? spGewogenWillekeurig(nummers, +sterkte) : nummers;
+    const wacht = { naam: $("#spNaam").value.trim() || spStandaardNaam(), nummers: volgorde.slice(0, +$("#spAantal").value).map(([a, t]) => [a, t]), album };
     if (!(await spAccess())) { spBody().innerHTML = `<p id="spVoortgang">Doorsturen naar Spotify…</p>`; return spInloggen(wacht); }
     spUitvoeren(wacht);
   };
